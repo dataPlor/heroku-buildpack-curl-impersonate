@@ -1,0 +1,47 @@
+#!/bin/bash
+# bin/compile
+
+# fail fast
+set -e
+
+indent() {
+  sed -u 's/^/       /'
+}
+
+BUILD_DIR=$1
+CACHE_DIR=$2
+ENV_DIR=$3
+
+if [ -f "$ENV_DIR/CURL_IMPERSONATE_VERSION" ]; then
+  VERSION=$(cat "$ENV_DIR/CURL_IMPERSONATE_VERSION")
+else
+  VERSION="v1.5.1"
+fi
+
+INSTALL_DIR="$BUILD_DIR/vendor/curl-impersonate"
+CACHE_FILE="$CACHE_DIR/curl-impersonate-${VERSION}.tar.gz"
+
+echo "-----> Installing curl-impersonate ${VERSION}"
+
+if [ ! -f "$CACHE_FILE" ]; then
+  echo "Downloading from GitHub releases..." | indent
+  mkdir -p "$CACHE_DIR"
+  curl -sL "https://github.com/lexiforest/curl-impersonate/releases/download/${VERSION}/curl-impersonate-${VERSION}.x86_64-linux-gnu.tar.gz" \
+    -o "$CACHE_FILE"
+else
+  echo "Using cached archive" | indent
+fi
+
+mkdir -p "$INSTALL_DIR"
+tar xzf "$CACHE_FILE" -C "$INSTALL_DIR" curl-impersonate curl_chrome136
+chmod +x "$INSTALL_DIR/curl-impersonate" "$INSTALL_DIR/curl_chrome136"
+
+echo "Installed to vendor/curl-impersonate/" | indent
+
+# Export CURL_IMPERSONATE_BIN at runtime so scraper_kit discovers the binary
+mkdir -p "$BUILD_DIR/.profile.d"
+cat > "$BUILD_DIR/.profile.d/curl_impersonate.sh" <<'PROFILE'
+export CURL_IMPERSONATE_BIN="/app/vendor/curl-impersonate/curl-impersonate"
+PROFILE
+
+echo "-----> curl-impersonate: Done"
